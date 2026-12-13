@@ -73,3 +73,15 @@ def test_missing_stage_is_not_imputed_as_zero_or_counted_in_denominator():
     assert arid["n_patients"] == 1
     assert arid["n_ak_cscc_pairs"] == 1
     assert arid["n_mcnemar_pairs"] == 1
+
+
+def test_mcnemar_is_not_estimable_without_observed_ak_cscc_pairs():
+    axis = pd.DataFrame([
+        {"Case": "P1", "Biological_group": "ARID2", "Normal_MAF": 0.0, "AK_MAF": float("nan"), "SCC_MAF": float("nan")},
+        {"Case": "P1", "Biological_group": "MAPK", "Normal_MAF": 0.0, "AK_MAF": float("nan"), "SCC_MAF": float("nan")},
+    ])
+    patient = patient_level_maf(axis, pd.Series(["P1"]))
+    tests = patient_level_tests(patient)
+    assert (tests["n_mcnemar_pairs"] == 0).all()
+    assert tests["mcnemar_exact_p"].isna().all()
+    assert tests["mcnemar_q_bh"].isna().all()
