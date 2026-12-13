@@ -134,7 +134,7 @@ The **Build research products** workflow can be started manually from the Action
 
 ## Statistical interpretation and limitations
 
-1. **Experimental unit:** multiple variants may belong to the same patient. Variant rows are not independent biological replicates. The legacy row-wise Friedman and Wilcoxon calculations are exploratory only. New patient-level summaries aggregate the maximum observed variant MAF per patient, group and stage; this is a descriptive operational measure, not total tumor burden. Paired patient-level tests use patients as the unit of analysis.
+1. **Experimental unit:** multiple variants may belong to the same patient. Variant rows are not independent biological replicates. The legacy row-wise Friedman and Wilcoxon calculations are exploratory only. New patient-level summaries aggregate the maximum observed variant MAF per patient, group and stage; this is a descriptive operational measure, not total tumor burden. Paired patient-level tests use patients as the unit of analysis, exclude missing tissue-stage observations rather than imputing them as zero, report the number of complete pairs, and provide Benjamini–Hochberg q-values across ARID2/MAPK within each test family.
 2. **MAF is not clone size:** ΔMAF is a descriptive change in observed variant allele fraction. Copy-number changes, purity, sampling, and assay characteristics can affect it.
 3. **Threshold choice:** the 2% MAF threshold is an operational parameter, not a universal biological cutoff.
 4. **Co-occurrence is not causation:** Fisher's exact test uses a small patient cohort. Report cell counts and uncertainty alongside p-values.
