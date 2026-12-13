@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 from scipy import stats
+from statsmodels.stats.multitest import multipletests
 from statsmodels.stats.proportion import proportion_confint
 
 from akstats.config import CLONALITY_THRESHOLD
@@ -24,14 +25,21 @@ def patient_level_maf(axis: pd.DataFrame, all_cases: pd.Series) -> pd.DataFrame:
         for group in ("ARID2", "MAPK"):
             subset = patient.loc[patient["Biological_group"].eq(group)]
             for stage, column in STAGES.items():
+                stage_observed = patient[column].notna().any()
                 values = subset[column].dropna()
                 rows.append({
                     "Case": case,
                     "Biological_group": group,
                     "Stage": stage,
-                    "max_variant_maf": float(values.max()) if not values.empty else 0.0,
+                    "max_variant_maf": (
+                        float(values.max()) if not values.empty else 0.0
+                    ) if stage_observed else np.nan,
                     "variant_count": int(values.size),
-                    "present_at_threshold": bool(values.ge(CLONALITY_THRESHOLD).any()),
+                    "stage_observed": bool(stage_observed),
+                    "present_at_threshold": (
+                        bool(values.ge(CLONALITY_THRESHOLD).any())
+                        if stage_observed else pd.NA
+                    ),
                 })
     return pd.DataFrame(rows)
 
@@ -42,10 +50,11 @@ def patient_level_summary(patient_maf: pd.DataFrame) -> pd.DataFrame:
     for (group, stage), frame in patient_maf.groupby(
         ["Biological_group", "Stage"], sort=False
     ):
-        n = int(frame["Case"].nunique())
-        positive = int(frame.drop_duplicates("Case")["present_at_threshold"].sum())
+        observed = frame.dropna(subset=["max_variant_maf"]).drop_duplicates("Case")
+        n = int(observed["Case"].nunique())
+        positive = int(observed["present_at_threshold"].fillna(False).sum())
         low, high = proportion_confint(positive, n, method="wilson") if n else (np.nan, np.nan)
-        values = frame.drop_duplicates("Case")["max_variant_maf"]
+        values = observed["max_variant_maf"]
         rows.append({
             "Biological_group": group,
             "Stage": stage,
@@ -62,38 +71,76 @@ def patient_level_summary(patient_maf: pd.DataFrame) -> pd.DataFrame:
 
 
 def patient_level_tests(patient_maf: pd.DataFrame) -> pd.DataFrame:
-    """Paired stage comparisons using one observation per patient and group."""
+    """Run paired tests on observed patient-stage pairs and adjust each test family.
+
+    Missing tissue-stage observations are excluded pairwise/complete-case; they are
+    never imputed as zero. Benjamini-Hochberg q-values are calculated across ARID2
+    and MAPK within each test family (Friedman, Wilcoxon, exact McNemar).
+    """
     rows: list[dict] = []
     for group in ("ARID2", "MAPK"):
         frame = patient_maf.loc[patient_maf["Biological_group"].eq(group)]
         wide = frame.pivot(index="Case", columns="Stage", values="max_variant_maf")
-        wide = wide.reindex(columns=["Normal", "AK", "cSCC"]).fillna(0.0)
-        if len(wide) < 2:
-            friedman_stat = friedman_p = wilcoxon_stat = wilcoxon_p = np.nan
+        wide = wide.reindex(columns=["Normal", "AK", "cSCC"])
+        complete = wide.dropna(subset=["Normal", "AK", "cSCC"])
+        if len(complete) < 2:
+            friedman_stat = friedman_p = np.nan
         else:
-            friedman = stats.friedmanchisquare(wide["Normal"], wide["AK"], wide["cSCC"])
-            friedman_stat, friedman_p = float(friedman.statistic), float(friedman.pvalue)
             try:
-                paired = stats.wilcoxon(wide["AK"], wide["cSCC"], zero_method="wilcox")
-                wilcoxon_stat, wilcoxon_p = float(paired.statistic), float(paired.pvalue)
+                friedman = stats.friedmanchisquare(
+                    complete["Normal"], complete["AK"], complete["cSCC"]
+                )
+                friedman_stat, friedman_p = float(friedman.statistic), float(friedman.pvalue)
+            except ValueError:
+                friedman_stat = friedman_p = np.nan
+
+        paired = wide[["AK", "cSCC"]].dropna()
+        if len(paired) < 2:
+            wilcoxon_stat = wilcoxon_p = np.nan
+        else:
+            try:
+                result = stats.wilcoxon(
+                    paired["AK"], paired["cSCC"], zero_method="wilcox"
+                )
+                wilcoxon_stat, wilcoxon_p = float(result.statistic), float(result.pvalue)
             except ValueError:
                 wilcoxon_stat = wilcoxon_p = np.nan
-        ak = frame.loc[frame["Stage"].eq("AK")].set_index("Case")["present_at_threshold"]
-        scc = frame.loc[frame["Stage"].eq("cSCC")].set_index("Case")["present_at_threshold"]
-        paired_presence = pd.concat([ak, scc], axis=1).fillna(False)
-        gained = int((~paired_presence.iloc[:, 0] & paired_presence.iloc[:, 1]).sum())
-        lost = int((paired_presence.iloc[:, 0] & ~paired_presence.iloc[:, 1]).sum())
+
+        presence = frame.pivot(index="Case", columns="Stage", values="present_at_threshold")
+        presence = presence.reindex(columns=["AK", "cSCC"]).dropna()
+        gained = int((~presence["AK"].astype(bool) & presence["cSCC"].astype(bool)).sum())
+        lost = int((presence["AK"].astype(bool) & ~presence["cSCC"].astype(bool)).sum())
         discordant = gained + lost
-        mcnemar_p = float(stats.binomtest(min(gained, lost), discordant, .5).pvalue) if discordant else 1.0
+        mcnemar_p = (
+            float(stats.binomtest(min(gained, lost), discordant, .5).pvalue)
+            if discordant else 1.0
+        )
         rows.append({
             "Biological_group": group,
-            "n_patients": len(wide),
+            "n_patients": int(len(complete)),
+            "n_ak_cscc_pairs": int(len(paired)),
+            "n_mcnemar_pairs": int(len(presence)),
             "friedman_statistic": friedman_stat,
             "friedman_p": friedman_p,
+            "friedman_q_bh": np.nan,
             "wilcoxon_statistic": wilcoxon_stat,
             "wilcoxon_p": wilcoxon_p,
+            "wilcoxon_q_bh": np.nan,
             "presence_gained_AK_to_cSCC": gained,
             "presence_lost_AK_to_cSCC": lost,
             "mcnemar_exact_p": mcnemar_p,
+            "mcnemar_q_bh": np.nan,
         })
-    return pd.DataFrame(rows)
+
+    result = pd.DataFrame(rows)
+    for p_column, q_column in (
+        ("friedman_p", "friedman_q_bh"),
+        ("wilcoxon_p", "wilcoxon_q_bh"),
+        ("mcnemar_exact_p", "mcnemar_q_bh"),
+    ):
+        valid = result[p_column].notna()
+        if valid.any():
+            result.loc[valid, q_column] = multipletests(
+                result.loc[valid, p_column].astype(float), method="fdr_bh"
+            )[1]
+    return result
