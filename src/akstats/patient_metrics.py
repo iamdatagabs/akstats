@@ -117,9 +117,9 @@ def patient_level_tests(patient_maf: pd.DataFrame) -> pd.DataFrame:
         )
         rows.append({
             "Biological_group": group,
-            "n_patients": int(len(complete)),
-            "n_ak_cscc_pairs": int(len(paired)),
-            "n_mcnemar_pairs": int(len(presence)),
+            "n_patients": len(complete),
+            "n_ak_cscc_pairs": len(paired),
+            "n_mcnemar_pairs": len(presence),
             "friedman_statistic": friedman_stat,
             "friedman_p": friedman_p,
             "friedman_q_bh": np.nan,
