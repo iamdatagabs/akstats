@@ -81,10 +81,25 @@ function ensureTranscriptomicsSection(){
 function drawTranscriptomics(){
  ensureTranscriptomicsSection();
  const status=dashboard?.geo_transcriptomics||{},rows=dashboard?.geo_expression||[];
- const label=status.status==="validated"?"Matriz validada":status.status==="counts_validated_gene_ids_unmapped"?"Contagens validadas; IDs gênicos sem mapeamento":status.status==="validation_failed"?"Validação não concluída":"Camada ainda não executada";
+ const reconciled=status.status==="sample_accessions_and_integer_counts_reconciled";
+ const failed=status.status==="retrieval_or_validation_failed"||status.status==="validation_failed";
+ const label=reconciled
+  ?"Acessos e contagens reconciliados; validação científica pendente"
+  :status.status==="validated"?"Matriz validada"
+  :status.status==="counts_validated_gene_ids_unmapped"?"Contagens validadas; IDs gênicos sem mapeamento"
+  :failed?"Recuperação ou validação não concluída":"Camada ainda não executada";
  const details=status.validation_message?": "+status.validation_message:"";
  $("geo-status").textContent=`${label} · ${status.n_samples??0}/20 amostras · ${status.n_features??0} features · ${status.n_target_genes??0} genes-alvo · ${status.n_qc_flagged??0} bibliotecas para revisão${details}`;
- $("geo-status").classList.toggle("error",status.status==="validation_failed");
+ $("geo-status").classList.toggle("error",failed);
+ const validationNote=document.querySelector("#geo-transcriptomics .data-note");
+ if(validationNote){
+  const warnings=[];
+  if(status.publication_candidate_crosswalk_verified===false)warnings.push("O cruzamento GEO–publicação permanece candidato e não foi confirmado pelos autores; nenhum ID de animal foi inferido para a análise.");
+  if(status.genome_build_consistency==="conflicting_source_metadata")warnings.push("Há conflito de montagem genômica nas fontes depositadas.");
+  if(status.platform_instrument_warning)warnings.push(status.platform_instrument_warning);
+  if(status.inference_status&&status.inference_status!=="ready")warnings.push("Análise diferencial inferencial bloqueada até validação independente do desenho animal e da proveniência.");
+  if(warnings.length)validationNote.textContent=warnings.join(" ");
+ }
  const qc=dashboard?.geo_sample_qc||[];
  if(geoQcChart)geoQcChart.destroy();
  geoQcChart=new Chart($("geo-qc-chart"),{type:"bar",data:{labels:qc.map(r=>r.sample_title),datasets:[{label:"Milhões de contagens",data:qc.map(r=>Number(r.library_size)/1e6),backgroundColor:qc.map(r=>r.qc_flag==="pass"?"#879675":"#b56b55"),borderRadius:3}]},options:{indexAxis:"y",responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${fmt(c.raw,2)} milhões · ${qc[c.dataIndex]?.qc_flag==="pass"?"sem alerta":"revisar profundidade"}`}}},scales:{x:{beginAtZero:true,title:{display:true,text:"Milhões de contagens"}},y:{grid:{display:false}}}}});
