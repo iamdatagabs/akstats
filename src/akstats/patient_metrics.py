@@ -112,6 +112,7 @@ def patient_level_tests(patient_maf: pd.DataFrame) -> pd.DataFrame:
         lost = int((presence["AK"].astype(bool) & ~presence["cSCC"].astype(bool)).sum())
         discordant = gained + lost
         mcnemar_p = (
+            np.nan if presence.empty else
             float(stats.binomtest(min(gained, lost), discordant, .5).pvalue)
             if discordant else 1.0
         )
