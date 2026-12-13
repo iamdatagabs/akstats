@@ -69,3 +69,19 @@
 .metric-explanation{margin:14px 0 0;color:var(--muted);font-size:11px;line-height:1.65}
 .patient-analysis .data-table{font-size:11px}
 @media(max-width:700px){.patient-heading{align-items:flex-start;flex-direction:column}.patient-chart-grid{grid-template-columns:1fr}.patient-analysis{padding:15px}}
+
+/* Research update panel */
+.update-section{background:#f8f5ee;padding-top:82px;padding-bottom:82px}
+.update-heading{display:grid;grid-template-columns:1.1fr .9fr;gap:8vw;align-items:end}
+.update-heading h2{font:700 clamp(32px,4vw,48px)/1.14 Manrope;letter-spacing:-1.5px;margin:15px 0 0}
+.update-heading>p{max-width:440px;color:var(--muted);font-size:14px}
+.update-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:38px}
+.update-grid article{padding:25px 23px;background:#f0eadf;border:1px solid var(--line);min-height:190px}
+.update-grid article>span{font-size:9px;font-weight:700;letter-spacing:1.5px;color:var(--green)}
+.update-grid h3{font:700 17px Manrope;margin:20px 0 9px}
+.update-grid p{font-size:13px;color:var(--muted);margin:0}
+.update-foot{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:22px;padding-top:17px;border-top:1px solid var(--line);font-size:11px}
+.update-foot span{color:var(--green);font-weight:700;letter-spacing:1.3px}
+.update-foot b{font-weight:600;color:var(--muted)}
+.update-foot a{margin-left:auto;color:var(--brown);font-weight:700}
+@media(max-width:850px){.update-heading{grid-template-columns:1fr;gap:15px}.update-grid{grid-template-columns:1fr}}
