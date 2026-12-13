@@ -57,7 +57,7 @@ def export_research_products(output_dir: Path, panel: pd.DataFrame, variants: pd
         "## Pathway-module summary", "",
         modules.to_markdown(index=False) if not modules.empty else "No module-level records.", "",
         "## Patient-level molecular summary", "", patient_summary.to_markdown(index=False), "",
-        "The patient-level MAF measure is the maximum variant MAF observed within each patient, group and stage. Patients without an eligible variant are represented as zero in the filtered dataset; this does not mean a biological MAF measurement of zero.", "",
+        "The patient-level MAF measure is the maximum variant MAF observed within each patient, group and stage. A zero is assigned only when the tissue stage is observed but no eligible variant is present in the filtered dataset; a stage with missing source data remains missing and is excluded from the relevant summaries and paired tests.", "",
         "## Patient-level paired tests", "", patient_tests.to_markdown(index=False), "",
         "Friedman compares the three paired tissue stages; Wilcoxon compares observed AK–cSCC pairs; exact McNemar compares observed paired threshold-positive status. Missing stages are excluded, never imputed as zero. Benjamini–Hochberg q-values are calculated across ARID2 and MAPK separately within each test family. These analyses are exploratory and do not establish clinical utility.", "",
         "## Patient-level co-occurrence", "",
