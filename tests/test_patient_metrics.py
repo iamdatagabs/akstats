@@ -40,3 +40,36 @@ def test_patient_level_tests_return_one_row_per_group():
     assert set(tests["Biological_group"]) == {"ARID2", "MAPK"}
     assert (tests["n_patients"] == 2).all()
     assert tests["mcnemar_exact_p"].between(0, 1).all()
+    assert tests["friedman_q_bh"].dropna().between(0, 1).all()
+    assert tests["wilcoxon_q_bh"].dropna().between(0, 1).all()
+    assert tests["mcnemar_q_bh"].between(0, 1).all()
+    assert (tests["n_ak_cscc_pairs"] == 2).all()
+    assert (tests["n_mcnemar_pairs"] == 2).all()
+
+
+def test_missing_stage_is_not_imputed_as_zero_or_counted_in_denominator():
+    axis = pd.DataFrame([
+        {"Case": "P1", "Biological_group": "ARID2", "Normal_MAF": 0.0, "AK_MAF": 0.03, "SCC_MAF": 0.12},
+        {"Case": "P1", "Biological_group": "MAPK", "Normal_MAF": 0.0, "AK_MAF": 0.01, "SCC_MAF": 0.08},
+        {"Case": "P2", "Biological_group": "ARID2", "Normal_MAF": 0.0, "AK_MAF": 0.04, "SCC_MAF": float("nan")},
+        {"Case": "P2", "Biological_group": "MAPK", "Normal_MAF": 0.0, "AK_MAF": 0.00, "SCC_MAF": float("nan")},
+    ])
+    patient = patient_level_maf(axis, pd.Series(["P1", "P2"]))
+    missing = patient.query(
+        "Case == 'P2' and Biological_group == 'ARID2' and Stage == 'cSCC'"
+    ).iloc[0]
+    assert pd.isna(missing["max_variant_maf"])
+    assert pd.isna(missing["present_at_threshold"])
+
+    summary = patient_level_summary(patient)
+    scc = summary.query(
+        "Biological_group == 'ARID2' and Stage == 'cSCC'"
+    ).iloc[0]
+    assert scc["n_patients"] == 1
+    assert scc["patients_positive"] == 1
+
+    tests = patient_level_tests(patient)
+    arid = tests.query("Biological_group == 'ARID2'").iloc[0]
+    assert arid["n_patients"] == 1
+    assert arid["n_ak_cscc_pairs"] == 1
+    assert arid["n_mcnemar_pairs"] == 1
