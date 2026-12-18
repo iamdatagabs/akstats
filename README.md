@@ -28,10 +28,13 @@ The current human mutation dataset does not provide individual-level age, sex, c
 
 ## Research team
 
-- **Gabriel Passos de Jesus, MSc.** — orientador; Departamento de Medicina, Universidade Estadual de Maringá (UEM), Brasil. Research coordination, computational engineering, bioinformatics workflow, statistical analysis, and reproducible software. [Currículo Lattes](http://lattes.cnpq.br/9928924222649468).
+- **Gabriel Passos de Jesus, MSc.** — software author and computational research lead. Research software, bioinformatics workflows, statistical analysis, data provenance, and reproducibility. [Currículo Lattes](http://lattes.cnpq.br/9928924222649468).
 - **Giovanna Lyra** — pesquisadora; curso de graduação em Medicina, Universidade Santo Amaro (UNISA), Brasil. [Currículo Lattes](http://lattes.cnpq.br/8496468420504604).
 
 ## Research scope
+
+**Disease-area boundary:** this repository investigates actinic keratosis and cutaneous squamous cell carcinoma (cSCC). These conditions are not presented here as rare diseases. AKStats is relevant to a future rare-disease research agenda through its reusable methods for cohort-aware variant analysis, pathway summaries, transcriptomic data provenance, and reproducible bioinformatics—not as evidence of completed rare-disease research.
+
 
 - Functional variants in ARID2 and a predefined set of MAPK pathway genes.
 - MAF across normal skin, actinic keratosis, and invasive cSCC.
